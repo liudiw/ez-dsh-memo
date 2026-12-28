@@ -118,6 +118,9 @@ window.__ModuleLoader__.load({
       'filter.image': '只看带图片的',
       'filter.recent': '只看最近 7 天',
       'quick.title': '快速便签',
+      'quick.resize': '拖动改变大小',
+      'font.smaller': '减小字号',
+      'font.bigger': '增大字号',
       'quick.hint': 'Ctrl/⌘+Enter 保存 · Alt+N 唤起',
       'quick.placeholder': '想到什么，随手记一句…',
       'quick.save': '保存（Alt+S）',
@@ -309,6 +312,9 @@ window.__ModuleLoader__.load({
       'filter.image': 'With image',
       'filter.recent': 'Last 7 days',
       'quick.title': 'Quick note',
+      'quick.resize': 'Drag to resize',
+      'font.smaller': 'Smaller text',
+      'font.bigger': 'Bigger text',
       'quick.hint': 'Ctrl/⌘+Enter saves · Alt+N opens',
       'quick.placeholder': 'Jot down a spark…',
       'quick.save': 'Save (Alt+S)',
@@ -701,6 +707,9 @@ window.__ModuleLoader__.load({
 .dsm-quickConfirm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;padding:7px 8px;border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,transparent);border:1px solid var(--dsw-alias-border-l1)}
 .dsm-quickConfirm>span{flex:1 1 100%;color:var(--dsw-alias-label-secondary)}
 .dsm-quickHint{flex:1 1 auto;text-align:right;font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsm-quickPanel[data-sized='true'] .dsm-quickInput{flex:1 1 auto;min-height:60px;max-height:none}
+.dsm-quickResize{position:absolute;right:2px;bottom:2px;width:16px;height:16px;cursor:nwse-resize;color:var(--dsw-alias-label-secondary);opacity:.5;display:flex;align-items:flex-end;justify-content:flex-end;font-size:10px;line-height:1;user-select:none;touch-action:none}
+.dsm-quickResize:hover{opacity:1}
 .dsm-quickInput{box-sizing:border-box;width:100%;min-height:88px;max-height:40vh;resize:vertical;font:inherit;font-size:14px;line-height:1.65;padding:9px 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:inherit;outline:none}
 .dsm-quickInput:focus{border-color:var(--dsw-alias-brand-primary)}
 .dsm-quickFoot{display:flex;align-items:center;gap:6px}
@@ -2930,6 +2939,61 @@ window.__ModuleLoader__.load({
         const [confirmClose, setConfirmClose] = useState(false);
         const [panelPos, setPanelPos] = useState({ x: 0, y: 0 });
         const panelDragRef = useRef(null);
+        const readStored = (key, fallback) => {
+          try {
+            const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+            return raw ? JSON.parse(raw) : fallback;
+          } catch (error) {
+            return fallback;
+          }
+        };
+        const storeValue = (key, value) => {
+          try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, JSON.stringify(value)); } catch (error) { /* 忽略 */ }
+        };
+        const [panelBox, setPanelBox] = useState(() => {
+          const saved = readStored('dsh-memo-quick-box', null);
+          return saved && saved.w >= 320 ? saved : { w: 0, h: 0 };
+        });
+        const [quickFont, setQuickFont] = useState(() => {
+          const saved = readStored('dsh-memo-quick-font', 14);
+          return Number(saved) >= 11 && Number(saved) <= 26 ? Number(saved) : 14;
+        });
+        const boxDragRef = useRef(null);
+        useEffect(() => {
+          const timer = setTimeout(() => storeValue('dsh-memo-quick-box', panelBox), 300);
+          return () => clearTimeout(timer);
+        }, [panelBox]);
+
+        /** 拖右下角改尺寸（最小 320×220）。 */
+        const startPanelResize = (event) => {
+          if (event.button !== undefined && event.button !== 0) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const panel = event.currentTarget && event.currentTarget.parentElement;
+          const startW = panel ? panel.getBoundingClientRect().width : 520;
+          const startH = panel ? panel.getBoundingClientRect().height : 300;
+          boxDragRef.current = { x: event.clientX, y: event.clientY, w: startW, h: startH };
+          const move = (ev) => {
+            const drag = boxDragRef.current;
+            if (!drag) return;
+            const maxW = (window.innerWidth || 1200) * 0.96;
+            const maxH = (window.innerHeight || 800) * 0.92;
+            const next = {
+              w: Math.max(320, Math.min(maxW, drag.w + (ev.clientX - drag.x))),
+              h: Math.max(220, Math.min(maxH, drag.h + (ev.clientY - drag.y))),
+            };
+            setPanelBox(next);
+          };
+          const up = () => {
+            boxDragRef.current = null;
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', up);
+          };
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', up);
+          window.addEventListener('pointercancel', up);
+        };
 
         /** 拖动快捷便签面板（只从标题栏开始，按钮上不触发）。 */
         const startPanelDrag = (event) => {
@@ -3408,12 +3472,41 @@ window.__ModuleLoader__.load({
             className: 'dsm-quickPanel',
             role: 'dialog',
             'aria-label': t('quick.title'),
-            style: { transform: `translate(${Math.round(panelPos.x)}px, ${Math.round(panelPos.y)}px)` },
+            'data-sized': panelBox.h > 0 ? 'true' : undefined,
+            style: {
+              transform: `translate(${Math.round(panelPos.x)}px, ${Math.round(panelPos.y)}px)`,
+              width: panelBox.w ? `${Math.round(panelBox.w)}px` : undefined,
+              height: panelBox.h ? `${Math.round(panelBox.h)}px` : undefined,
+            },
           },
             h('div', { className: 'dsm-quickHead dsm-dragHandle', onPointerDown: startPanelDrag, title: t('view.drag') },
               h(Icon, { name: 'pin', size: 13 }),
               h('strong', null, t('quick.title')),
               h('span', { className: 'dsm-quickHint' }, t('quick.hint')),
+              h('button', {
+                type: 'button',
+                className: 'dsm-miniBtn',
+                title: t('font.smaller'),
+                'aria-label': t('font.smaller'),
+                onMouseDown: (event) => event.preventDefault(),
+                onClick: () => setQuickFont((current) => {
+                  const next = Math.max(11, current - 1);
+                  storeValue('dsh-memo-quick-font', next);
+                  return next;
+                }),
+              }, 'A-'),
+              h('button', {
+                type: 'button',
+                className: 'dsm-miniBtn',
+                title: t('font.bigger'),
+                'aria-label': t('font.bigger'),
+                onMouseDown: (event) => event.preventDefault(),
+                onClick: () => setQuickFont((current) => {
+                  const next = Math.min(26, current + 1);
+                  storeValue('dsh-memo-quick-font', next);
+                  return next;
+                }),
+              }, 'A+'),
               h('button', {
                 type: 'button',
                 className: 'dsm-iconBtn',
@@ -3440,6 +3533,7 @@ window.__ModuleLoader__.load({
             h('textarea', {
               ref: areaRef,
               className: 'dsm-quickInput',
+              style: { fontSize: `${quickFont}px` },
               value: draft,
               placeholder: t('quick.placeholder'),
               onChange: (event) => {
@@ -3613,7 +3707,14 @@ window.__ModuleLoader__.load({
                     if (actions && actions.onOpenWall) actions.onOpenWall();
                   },
                 }, t('quick.openWall')))
-              : null)
+              : null),
+            h('div', {
+              className: 'dsm-quickResize',
+              title: t('quick.resize'),
+              'aria-label': t('quick.resize'),
+              role: 'separator',
+              onPointerDown: startPanelResize,
+            }, '◢')
             )
             : null,
             deep.map((entry, index) => h('div', {
