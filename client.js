@@ -709,6 +709,15 @@ window.__ModuleLoader__.load({
 .dsm-quickHint{flex:1 1 auto;text-align:right;font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsm-quickPanel[data-sized='true'] .dsm-quickInput{flex:1 1 auto;min-height:60px;max-height:none}
 .dsm-quickPanel *{font-size:inherit!important}
+.dsm-quickPanel{line-height:1.55}
+.dsm-quickPanel .dsm-miniBtn{height:auto!important;min-height:1.8em;padding:.2em .6em!important;line-height:1.4}
+.dsm-quickPanel .dsm-btn{height:auto!important;min-height:2.1em;padding:.2em .9em!important;line-height:1.4}
+.dsm-quickPanel .dsm-iconBtn{width:2em!important;height:2em!important}
+.dsm-quickPanel .dsm-quickInput{min-height:4.5em;padding:.8em .9em;line-height:1.65}
+.dsm-quickPanel .dsm-quickHead{min-height:2em}
+.dsm-quickPanel .dsm-quickRecentItem{padding:.35em .5em}
+.dsm-quickPanel .dsm-quickHint{font-size:.82em!important;line-height:1.4}
+.dsm-quickPanel .dsm-quickResize{font-size:10px!important}
 .dsm-quickPanel .dsm-quickHead strong{font-weight:600}
 .dsm-quickPanel .dsm-quickHint,.dsm-quickPanel .dsm-quickRecentTitle{opacity:.75}
 .dsm-quickResize{position:absolute;right:0;bottom:0;width:24px;height:24px;z-index:6;cursor:nwse-resize;color:var(--dsw-alias-label-secondary);opacity:.5;display:flex;align-items:flex-end;justify-content:flex-end;font-size:10px;line-height:1;user-select:none;touch-action:none}
@@ -3031,6 +3040,7 @@ window.__ModuleLoader__.load({
         const [catIndex, setCatIndex] = useState(0);
         const catOpenRef = useRef(false);
         const catBtnRef = useRef(null);
+        const [catAnchor, setCatAnchor] = useState({ x: 0, y: 0 });
         const [categories, setCategories] = useState([]);
         const [categoryIds, setCategoryIds] = useState(() => readDraft().categoryIds);
         const [wiki, setWiki] = useState(null);
@@ -3611,7 +3621,10 @@ window.__ModuleLoader__.load({
                   ref: catBtnRef,
                   'aria-expanded': catOpen ? 'true' : 'false',
                   onMouseDown: (event) => event.preventDefault(),
-                  onClick: () => setCatOpen(!catOpen),
+                  onClick: (event) => {
+                    setCatAnchor({ x: event.clientX, y: event.clientY });
+                    setCatOpen(!catOpen);
+                  },
                 },
                   h(Icon, { name: 'tag', size: 10 }),
                   ' ',
@@ -3621,16 +3634,11 @@ window.__ModuleLoader__.load({
                 catOpen
                   ? h('div', {
                     className: 'dsm-quickCatFloat',
-                    style: (() => {
-                      const node = catBtnRef.current;
-                      const rect = node && node.getBoundingClientRect ? node.getBoundingClientRect() : null;
-                      if (!rect) return { left: '12px', top: '120px' };
-                      return {
-                        left: `${Math.round(rect.left)}px`,
-                        top: `${Math.round(rect.bottom + 6)}px`,
-                        minWidth: `${Math.max(Math.round(rect.width), 180)}px`,
-                      };
-                    })(),
+                    style: {
+                      left: `${Math.round(catAnchor.x)}px`,
+                      top: `${Math.round(catAnchor.y)}px`,
+                      minWidth: '180px',
+                    },
                   },
                     categories.length === 0
                       ? h('div', { className: 'dsm-catPopEmpty' }, t('cat.noneYet'))
