@@ -678,7 +678,7 @@ window.__ModuleLoader__.load({
 .dsm-drawerText{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsm-drawerBadge{flex:none;font-size:10px}
 .dsm-drawerFoot{display:flex;align-items:center;gap:6px;padding-top:6px;border-top:1px dashed var(--dsw-alias-border-l1)}
-.dsm-quickCatFloat{position:fixed;z-index:2147482200;display:flex;flex-direction:column;gap:2px;max-height:240px;overflow-y:auto;padding:5px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);box-shadow:0 18px 40px -18px rgba(0,0,0,.45)}
+.dsm-quickCatFloat{position:fixed;z-index:2147482200;display:flex;flex-direction:column;gap:2px;max-height:240px;overflow-y:auto;padding:5px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:color-mix(in srgb,var(--dsw-alias-bg-base) 92%,transparent)!important;-webkit-backdrop-filter:blur(16px) saturate(140%)!important;backdrop-filter:blur(16px) saturate(140%)!important;box-shadow:0 18px 40px -18px rgba(0,0,0,.45)}
 .dsm-quickCatItem{display:flex;align-items:center;gap:6px;width:100%;text-align:left;font:inherit;font-size:12.5px;padding:5px 7px;border:none;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer}
 .dsm-quickCatItem[data-active='true']{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent)}
 .dsm-quickCatItem[aria-pressed='true']{font-weight:600;color:var(--dsw-alias-brand-primary)}
@@ -708,7 +708,10 @@ window.__ModuleLoader__.load({
 .dsm-quickConfirm>span{flex:1 1 100%;color:var(--dsw-alias-label-secondary)}
 .dsm-quickHint{flex:1 1 auto;text-align:right;font-size:11px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsm-quickPanel[data-sized='true'] .dsm-quickInput{flex:1 1 auto;min-height:60px;max-height:none}
-.dsm-quickResize{position:absolute;right:2px;bottom:2px;width:16px;height:16px;cursor:nwse-resize;color:var(--dsw-alias-label-secondary);opacity:.5;display:flex;align-items:flex-end;justify-content:flex-end;font-size:10px;line-height:1;user-select:none;touch-action:none}
+.dsm-quickPanel *{font-size:inherit!important}
+.dsm-quickPanel .dsm-quickHead strong{font-weight:600}
+.dsm-quickPanel .dsm-quickHint,.dsm-quickPanel .dsm-quickRecentTitle{opacity:.75}
+.dsm-quickResize{position:absolute;right:0;bottom:0;width:24px;height:24px;z-index:6;cursor:nwse-resize;color:var(--dsw-alias-label-secondary);opacity:.5;display:flex;align-items:flex-end;justify-content:flex-end;font-size:10px;line-height:1;user-select:none;touch-action:none}
 .dsm-quickResize:hover{opacity:1}
 .dsm-quickInput{box-sizing:border-box;width:100%;min-height:88px;max-height:40vh;resize:vertical;font:inherit;font-size:14px;line-height:1.65;padding:9px 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:inherit;outline:none}
 .dsm-quickInput:focus{border-color:var(--dsw-alias-brand-primary)}
@@ -2959,6 +2962,7 @@ window.__ModuleLoader__.load({
           return Number(saved) >= 11 && Number(saved) <= 26 ? Number(saved) : 14;
         });
         const boxDragRef = useRef(null);
+        const panelRef = useRef(null);
         useEffect(() => {
           const timer = setTimeout(() => storeValue('dsh-memo-quick-box', panelBox), 300);
           return () => clearTimeout(timer);
@@ -2969,10 +2973,11 @@ window.__ModuleLoader__.load({
           if (event.button !== undefined && event.button !== 0) return;
           event.preventDefault();
           event.stopPropagation();
-          const panel = event.currentTarget && event.currentTarget.parentElement;
+          const panel = panelRef.current || (event.currentTarget && event.currentTarget.parentElement);
           const startW = panel ? panel.getBoundingClientRect().width : 520;
           const startH = panel ? panel.getBoundingClientRect().height : 300;
           boxDragRef.current = { x: event.clientX, y: event.clientY, w: startW, h: startH };
+          try { if (event.currentTarget && event.currentTarget.setPointerCapture) event.currentTarget.setPointerCapture(event.pointerId); } catch (error) { /* 忽略 */ }
           const move = (ev) => {
             const drag = boxDragRef.current;
             if (!drag) return;
@@ -3025,6 +3030,7 @@ window.__ModuleLoader__.load({
         };
         const [catIndex, setCatIndex] = useState(0);
         const catOpenRef = useRef(false);
+        const catBtnRef = useRef(null);
         const [categories, setCategories] = useState([]);
         const [categoryIds, setCategoryIds] = useState(() => readDraft().categoryIds);
         const [wiki, setWiki] = useState(null);
@@ -3470,10 +3476,12 @@ window.__ModuleLoader__.load({
         },
           h('div', {
             className: 'dsm-quickPanel',
+            ref: panelRef,
             role: 'dialog',
             'aria-label': t('quick.title'),
             'data-sized': panelBox.h > 0 ? 'true' : undefined,
             style: {
+              fontSize: `${quickFont}px`,
               transform: `translate(${Math.round(panelPos.x)}px, ${Math.round(panelPos.y)}px)`,
               width: panelBox.w ? `${Math.round(panelBox.w)}px` : undefined,
               height: panelBox.h ? `${Math.round(panelBox.h)}px` : undefined,
@@ -3533,7 +3541,6 @@ window.__ModuleLoader__.load({
             h('textarea', {
               ref: areaRef,
               className: 'dsm-quickInput',
-              style: { fontSize: `${quickFont}px` },
               value: draft,
               placeholder: t('quick.placeholder'),
               onChange: (event) => {
@@ -3601,6 +3608,7 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   className: 'dsm-miniBtn',
                   title: t('quick.pickCategoryHint'),
+                  ref: catBtnRef,
                   'aria-expanded': catOpen ? 'true' : 'false',
                   onMouseDown: (event) => event.preventDefault(),
                   onClick: () => setCatOpen(!catOpen),
@@ -3614,10 +3622,14 @@ window.__ModuleLoader__.load({
                   ? h('div', {
                     className: 'dsm-quickCatFloat',
                     style: (() => {
-                      const node = areaRef.current;
+                      const node = catBtnRef.current;
                       const rect = node && node.getBoundingClientRect ? node.getBoundingClientRect() : null;
                       if (!rect) return { left: '12px', top: '120px' };
-                      return { left: `${Math.round(rect.left)}px`, top: `${Math.round(rect.top)}px`, width: `${Math.round(rect.width)}px` };
+                      return {
+                        left: `${Math.round(rect.left)}px`,
+                        top: `${Math.round(rect.bottom + 6)}px`,
+                        minWidth: `${Math.max(Math.round(rect.width), 180)}px`,
+                      };
                     })(),
                   },
                     categories.length === 0
