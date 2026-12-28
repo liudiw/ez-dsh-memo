@@ -3634,11 +3634,18 @@ window.__ModuleLoader__.load({
                 catOpen
                   ? h('div', {
                     className: 'dsm-quickCatFloat',
-                    style: {
-                      left: `${Math.round(catAnchor.x)}px`,
-                      top: `${Math.round(catAnchor.y)}px`,
-                      minWidth: '180px',
-                    },
+                    style: (() => {
+                      // 面板带 transform，fixed 的后代以面板为包含块 → 换成面板内相对坐标
+                      const node = panelRef.current;
+                      const rect = node && node.getBoundingClientRect ? node.getBoundingClientRect() : null;
+                      const ox = rect ? rect.left + 1 : 0;
+                      const oy = rect ? rect.top + 1 : 0;
+                      return {
+                        left: `${Math.round(catAnchor.x - ox)}px`,
+                        top: `${Math.round(catAnchor.y - oy)}px`,
+                        minWidth: '180px',
+                      };
+                    })(),
                   },
                     categories.length === 0
                       ? h('div', { className: 'dsm-catPopEmpty' }, t('cat.noneYet'))
@@ -3727,14 +3734,14 @@ window.__ModuleLoader__.load({
                     if (actions && actions.onOpenWall) actions.onOpenWall();
                   },
                 }, t('quick.openWall')))
-              : null),
+              : null,
             h('div', {
               className: 'dsm-quickResize',
               title: t('quick.resize'),
               'aria-label': t('quick.resize'),
               role: 'separator',
               onPointerDown: startPanelResize,
-            }, '◢')
+            }, '◢'))
             )
             : null,
             deep.map((entry, index) => h('div', {
