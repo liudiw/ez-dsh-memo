@@ -2928,6 +2928,37 @@ window.__ModuleLoader__.load({
         const [remindAt, setRemindAt] = useState(() => readDraft().remindAt);
         const [catOpen, setCatOpen] = useState(false);
         const [confirmClose, setConfirmClose] = useState(false);
+        const [panelPos, setPanelPos] = useState({ x: 0, y: 0 });
+        const panelDragRef = useRef(null);
+
+        /** 拖动快捷便签面板（只从标题栏开始，按钮上不触发）。 */
+        const startPanelDrag = (event) => {
+          if (event.button !== undefined && event.button !== 0) return;
+          const target = event.target;
+          if (target && target.closest && target.closest('button')) return;
+          event.preventDefault();
+          const origin = { x: event.clientX, y: event.clientY, baseX: panelPos.x, baseY: panelPos.y };
+          panelDragRef.current = origin;
+          const move = (ev) => {
+            const drag = panelDragRef.current;
+            if (!drag) return;
+            const maxX = Math.max(0, (window.innerWidth || 1200) - 200);
+            const maxY = Math.max(0, (window.innerHeight || 800) - 120);
+            setPanelPos({
+              x: Math.max(-maxX, Math.min(maxX, drag.baseX + (ev.clientX - drag.x))),
+              y: Math.max(-maxY, Math.min(maxY, drag.baseY + (ev.clientY - drag.y))),
+            });
+          };
+          const up = () => {
+            panelDragRef.current = null;
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', up);
+          };
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', up);
+          window.addEventListener('pointercancel', up);
+        };
         const [catIndex, setCatIndex] = useState(0);
         const catOpenRef = useRef(false);
         const [categories, setCategories] = useState([]);
@@ -3373,8 +3404,13 @@ window.__ModuleLoader__.load({
             if (event.target === event.currentTarget) hide();
           },
         },
-          h('div', { className: 'dsm-quickPanel', role: 'dialog', 'aria-label': t('quick.title') },
-            h('div', { className: 'dsm-quickHead' },
+          h('div', {
+            className: 'dsm-quickPanel',
+            role: 'dialog',
+            'aria-label': t('quick.title'),
+            style: { transform: `translate(${Math.round(panelPos.x)}px, ${Math.round(panelPos.y)}px)` },
+          },
+            h('div', { className: 'dsm-quickHead dsm-dragHandle', onPointerDown: startPanelDrag, title: t('view.drag') },
               h(Icon, { name: 'pin', size: 13 }),
               h('strong', null, t('quick.title')),
               h('span', { className: 'dsm-quickHint' }, t('quick.hint')),
